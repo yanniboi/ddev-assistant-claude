@@ -10,9 +10,9 @@
 
 ## Architecture
 
-- `install.yaml` — DDEV add-on manifest; declares project files, version constraints, and add-on dependencies (`Lullabot/ddev-gitleaks`)
-- `config.assistant-claude.yaml` — DDEV hooks: **pre-start** (`exec-host`) ensures the host user's `~/.claude/` directory exists; **post-start** (`exec`) deletes stale in-container `~/.claude/` content, copies the read-only seed into a writable runtime `~/.claude/`, fixes ownership, and locks down credential permissions
-- `docker-compose.assistant-claude.yaml` — Bind-mounts the host user's `~/.claude/` directory read-only at `/mnt/ddev-assistant-claude-seed/`; the container never live-mounts individual config files into `~/.claude/`. The target is a fixed path rather than `${HOME}`, which Docker Compose interpolates from the *host* and which therefore does not match the container's home on macOS
+- `install.yaml` — DDEV add-on manifest; declares project files, version constraints, and add-on dependencies (`Lullabot/ddev-gitleaks`), and a removal action that deletes the per-project session state volume
+- `config.assistant-claude.yaml` — DDEV hooks: **pre-start** (`exec-host`) ensures the host user's `~/.claude/` directory exists; **post-start** (`exec`) deletes stale in-container `~/.claude/` content, copies the read-only seed into a writable runtime `~/.claude/` (skipping session-state paths), fixes ownership, locks down credential permissions, and symlinks the session-state paths (`projects`, `file-history`, `plans`, `todos`, `tasks`) into the state volume
+- `docker-compose.assistant-claude.yaml` — Bind-mounts the host user's `~/.claude/` directory read-only at `/mnt/ddev-assistant-claude-seed/`; the container never live-mounts individual config files into `~/.claude/`. The target is a fixed path rather than `${HOME}`, which Docker Compose interpolates from the *host* and which therefore does not match the container's home on macOS. Also mounts the per-project named volume `ddev-${DDEV_SITENAME}-assistant-claude` at `/mnt/ddev-assistant-claude-state/` so Claude Code sessions survive the container being recreated on restart
 - `web-build/Dockerfile.assistant-claude` — Downloads Claude Code via `https://claude.ai/install.sh` and installs the standalone binary at `/usr/local/bin/claude`, which is on `$PATH` for every shell type and lives in the image layer (outside the home directory DDEV recreates on each restart), so no per-start copy hook is needed
 - `.devcontainer/` — Local development container (Node.js 22, bats, shellcheck, Claude Code)
 - `tests/test.bats` — BATS integration tests
@@ -39,6 +39,7 @@ Tests spin up a temporary DDEV project (`test-ddev-assistant-claude`), install t
 3. `~/.claude` is owned by the web user (not `root`)
 4. Host config mounts at `/mnt/ddev-assistant-claude-seed/` and mirrors into writable `~/.claude/`
 5. Container-only `~/.claude/` files are deleted on restart because the host seed is authoritative
+6. Session transcripts under `~/.claude/projects/` survive `ddev restart` via the state volume
 
 The `install from release` test (tagged `@release`) installs from GitHub releases; skip it locally with `--filter-tags '!release'`.
 

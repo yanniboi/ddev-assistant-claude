@@ -131,9 +131,31 @@ seed_mirror_checks() {
   assert_success
 }
 
+session_persistence_checks() {
+  # Session state lives on the per-project state volume, linked into ~/.claude.
+  run ddev exec "readlink ~/.claude/projects"
+  assert_success
+  assert_output "/mnt/ddev-assistant-claude-state/projects"
+
+  run ddev exec "test -w ~/.claude/projects/"
+  assert_success
+
+  # A transcript written in the container survives the container being
+  # recreated, so "claude --resume" can find it after "ddev restart".
+  run ddev exec "mkdir -p ~/.claude/projects/-var-www-html && echo '{}' > ~/.claude/projects/-var-www-html/${TEST_MARKER}.jsonl"
+  assert_success
+
+  run ddev restart -y
+  assert_success
+
+  run ddev exec "test -f ~/.claude/projects/-var-www-html/${TEST_MARKER}.jsonl"
+  assert_success
+}
+
 teardown() {
   set -eu -o pipefail
   ddev delete -Oy "${PROJNAME}" >/dev/null 2>&1
+  docker volume rm -f "ddev-${PROJNAME}-assistant-claude" >/dev/null 2>&1 || true
   rm -f "${TEST_HOST_CLAUDE_COMMAND}"
   if [ "${TEST_CREATED_CLAUDE_CREDENTIALS}" = true ]; then
     rm -f "${TEST_HOST_CLAUDE_CREDENTIALS}"
@@ -157,6 +179,7 @@ teardown() {
   assert_success
   health_checks
   seed_mirror_checks
+  session_persistence_checks
 }
 
 # bats test_tags=release
