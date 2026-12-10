@@ -35,6 +35,7 @@ After installation, commit the `.ddev` directory to version control.
   - `~/.claude/hooks/` — event hooks
   - `~/.claude/commands/` — custom slash commands
 - **Mirrors host authentication** on restart: `~/.claude/.credentials.json` is part of the same seeded tree, so credentials and config are refreshed from the host whenever the container starts
+- **Keeps sessions across restarts**: `~/.claude/projects`, `file-history`, `plans`, `todos` and `tasks` link into a per-project Docker volume, `ddev-<project>-assistant-claude`. Conversations started in the container survive `ddev restart`, so `claude --resume` (and tools that resume through it) still find them. The host's copies of those directories are not seeded into the container. `ddev add-on remove assistant-claude` deletes the volume; to clear it otherwise (including after `ddev delete`), run `docker volume rm ddev-<project>-assistant-claude` while the project is stopped.
 - **Available everywhere** — `claude` is on `$PATH` for both interactive shells (`ddev ssh`) and non-interactive commands (`ddev exec`)
 
 ## Secret scanning

@@ -8,7 +8,19 @@
 # every platform: macOS hosts use `/Users/<user>` while the web container always
 # uses `/home/<user>`. Using `${HOME}` as the target would mount the seed where
 # the post-start hook never looks, silently skipping the mirror.
+#
+# The state volume keeps the conversations Claude Code records in the container
+# (transcripts, auto memory, file checkpoints, plans, todos). DDEV recreates the
+# web container on restart, so without it every session is lost and
+# `claude --resume` fails. The post-start hook links those ~/.claude paths into
+# the volume. It is per project, so one project's transcripts never show up in
+# another project's container.
 services:
   web:
     volumes:
       - "${HOME}/.claude:/mnt/ddev-assistant-claude-seed:ro"
+      - assistant-claude-state:/mnt/ddev-assistant-claude-state
+
+volumes:
+  assistant-claude-state:
+    name: "ddev-${DDEV_SITENAME}-assistant-claude"
